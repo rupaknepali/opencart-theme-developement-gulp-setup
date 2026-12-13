@@ -1,59 +1,35 @@
-const proxyURL = 'opencart.loc';
+const { src, dest, watch, series, parallel } = require('gulp');
+const gulpSass = require('gulp-sass')(require('sass'));
+const autoprefixer = require('gulp-autoprefixer').default;
+const cleanCSS = require('gulp-clean-css');
+const { gulpEsbuild: esbuild } = require('gulp-esbuild');
+const plumber = require('gulp-plumber');
+const rename = require('gulp-rename');
+const browserSync = require('browser-sync').create();
 
-// Load Gulp...of course
-const { src, dest, task, watch, series, parallel } = require('gulp');
+const proxyURL = process.env.BROWSERSYNC_PROXY || 'opencart.loc';
+const isProduction = process.argv.includes('--production');
 
-// CSS related plugins
-var sass = require('gulp-sass');
-var concatCss = require('gulp-concat-css');
-let cleanCSS = require('gulp-clean-css');
+const paths = {
+  styleSrc: './scss/*.scss',
+  styleWatch: './scss/**/*.scss',
+  styleDest: './../stylesheet/',
+  jsSrc: './js/',
+  jsEntry: 'custom.js',
+  jsWatch: './js/**/*.js',
+  jsDest: './../js/',
+  imageSrc: './image/**/*',
+  imageWatch: './image/**/*.*',
+  imageDest: './../image/',
+  fontsSrc: './fonts/**/*',
+  fontsWatch: './fonts/**/*.*',
+  fontsDest: './../fonts/',
+  twigWatch: '../template/**/*.twig'
+};
 
-// JS related plugins
-var uglify = require('gulp-uglify');
-var babelify = require('babelify');
-var browserify = require('browserify');
-var source = require('vinyl-source-stream');
-var buffer = require('vinyl-buffer');
-var stripDebug = require('gulp-strip-debug');
-
-// Utility plugins
-var rename = require('gulp-rename');
-var sourcemaps = require('gulp-sourcemaps');
-var notify = require('gulp-notify');
-var plumber = require('gulp-plumber');
-var options = require('gulp-options');
-var gulpif = require('gulp-if');
-
-// Browers related plugins
-var browserSync = require('browser-sync').create();
-
-// Project related variables
-var styleSRC = './scss/*.scss';
-var styleURL = './../stylesheet/';
-var mapURL = './';
-
-var jsSRC = './js/';
-var jsFront = 'custom.js';
-var jsFiles = [jsFront];
-var jsURL = './../js/';
-
-var imgSRC = './image/**/*';
-var imgURL = './../image/';
-
-var fontsSRC = './fonts/**/*';
-var fontsURL = './../fonts/';
-
-var styleWatch = './scss/**/*.scss';
-var jsWatch = './js/**/*.js';
-var imgWatch = './image/**/*.*';
-var fontsWatch = './fonts/**/*.*';
-var twigWatch = '../template/**/*.twig';
-
-// Tasks
-function browser_sync() {
-  browserSync.init({
-    proxy: proxyURL
-  });
+function browserSyncServer(done) {
+  browserSync.init({ proxy: proxyURL });
+  done();
 }
 
 function reload(done) {
@@ -61,77 +37,57 @@ function reload(done) {
   done();
 }
 
-function css(done) {
-  src([styleSRC])
-    .pipe(sourcemaps.init())
-    .pipe(
-      sass({
-        errLogToConsole: true,
-        outputStyle: 'compressed'
-      })
-    )
-    .pipe(concatCss(styleURL + 'stylesheet.css'))
-    .pipe(cleanCSS({ compatibility: 'ie8' }))
-    .on('error', console.error.bind(console))
-    //.pipe(rename({ suffix: '.min' }))
-    .pipe(sourcemaps.write(mapURL))
-    .pipe(dest(styleURL))
+function css() {
+  return src(paths.styleSrc)
+    .pipe(plumber({ errorHandler: error => console.error(error.message) }))
+    .pipe(gulpSass({ style: 'compressed' }).on('error', gulpSass.logError))
+    .pipe(autoprefixer())
+    .pipe(cleanCSS({ compatibility: '*' }))
+    .pipe(rename({ basename: 'stylesheet' }))
+    .pipe(dest(paths.styleDest))
     .pipe(browserSync.stream());
-  done();
 }
 
-function js(done) {
-  jsFiles.map(function(entry) {
-    return browserify({
-      entries: [jsSRC + entry]
-    })
-      .transform(babelify, { presets: ['@babel/preset-env'] })
-      .bundle()
-      .pipe(source(entry))
-      .pipe(
-        rename({
-          extname: '.min.js'
-        })
-      )
-      .pipe(buffer())
-      .pipe(gulpif(options.has('production'), stripDebug()))
-      .pipe(sourcemaps.init({ loadMaps: true }))
-      .pipe(uglify())
-      .pipe(sourcemaps.write('.'))
-      .pipe(dest(jsURL))
-      .pipe(browserSync.stream());
-  });
-  done();
-}
-
-function triggerPlumber(src_file, dest_file) {
-  return src(src_file)
-    .pipe(plumber())
-    .pipe(dest(dest_file));
+function js() {
+  return src(paths.jsSrc + paths.jsEntry)
+    .pipe(plumber({ errorHandler: error => console.error(error.message) }))
+    .pipe(esbuild({
+      entryPoints: [paths.jsSrc + paths.jsEntry],
+      outfile: 'custom.min.js',
+      bundle: true,
+      sourcemap: true,
+      minify: isProduction,
+      drop: isProduction ? ['console'] : [],
+      target: ['es2018']
+    }))
+    .pipe(dest(paths.jsDest))
+    .pipe(browserSync.stream());
 }
 
 function image() {
-  return triggerPlumber(imgSRC, imgURL);
+  return src(paths.imageSrc)
+    .pipe(plumber())
+    .pipe(dest(paths.imageDest));
 }
 
 function fonts() {
-  return triggerPlumber(fontsSRC, fontsURL);
+  return src(paths.fontsSrc)
+    .pipe(plumber())
+    .pipe(dest(paths.fontsDest));
 }
 
-function watch_files() {
-  watch(styleWatch, series(css, reload));
-  watch(jsWatch, series(js, reload));
-  watch(imgWatch, series(image, reload));
-  watch(fontsWatch, series(fonts, reload));
-  watch(twigWatch, series(reload));
-  src(jsURL + 'custom.min.js').pipe(
-    notify({ message: 'Gulp is Watching, Happy Coding!' })
-  );
+function watchFiles() {
+  watch(paths.styleWatch, series(css, reload));
+  watch(paths.jsWatch, series(js, reload));
+  watch(paths.imageWatch, series(image, reload));
+  watch(paths.fontsWatch, series(fonts, reload));
+  watch(paths.twigWatch, reload);
 }
 
-task('css', css);
-task('js', js);
-task('image', image);
-task('fonts', fonts);
-task('default', parallel(css, js, image, fonts));
-task('watch', parallel(browser_sync, watch_files));
+exports.css = css;
+exports.js = js;
+exports.image = image;
+exports.fonts = fonts;
+exports.build = parallel(css, js, image, fonts);
+exports.watch = parallel(browserSyncServer, watchFiles);
+exports.default = exports.build;

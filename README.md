@@ -1,12 +1,14 @@
-# OpenCart Theme Development Gulp 4, ES6, SCSS
+# OpenCart Theme Development Gulp, ES6, SCSS
 
-Opencart theme development environment setup with Gulp, Package JSON, npm, Javascript ES6 compiling, plus SCSS, images, and fonts.
+OpenCart theme development environment setup with Gulp 5, npm, JavaScript ES6 compiling, SCSS, images, and fonts.
 
 Detail documentation:
 [OpenCart 3 theme development environment set up Gulp SCSS JS](https://webocreation.com/blog/opencart-theme-development-gulp-package-json-npm-setup/)
 
 1. Download or clone this repo
 2. Go to catalog/view/theme and paste this folder and rename the folder opencart-theme-developement-gulp-setup to your theme name
-3. After all npm packages installed, open gulpfile.js and change the proxy URL "opencart.loc" to your localhost URL
-4. Then in terminal go to catalog/view/theme/YOURTHEME/dev and run "gulp" and then "gulp watch"
-5. Now make changes in the YOURTHEME/dev/scss files or YOURTHEME/dev/js files or YOURTHEME/dev/image or YOURTHEME/dev/fonts, now you will see the changes.
+3. In the terminal, go to `catalog/view/theme/YOURTHEME/dev`
+4. Run `npm install`
+5. Set your local OpenCart URL in `gulpfile.js` or use `BROWSERSYNC_PROXY=http://opencart.loc npm run watch`
+6. Run `npm run build` for a one-time build or `npm run watch` to build and watch for changes
+7. Use `npm run build -- --production` for production JavaScript output
